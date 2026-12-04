@@ -1,0 +1,1013 @@
+{
+  "name": "TG Parser: заявки из чатов",
+  "nodes": [
+    {
+      "id": "229d9f07-66ad-405e-9a38-5a89c7360def",
+      "name": "Сообщение из Telegram",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tg-parser",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "webhookId": "tg-parser",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ME",
+          "name": "TG Parser: секрет webhook"
+        }
+      }
+    },
+    {
+      "id": "b61b7888-98d8-48da-99d7-303ebbb7e138",
+      "name": "Настройки",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"gemini_model\": \"__MODEL__\",\n  \"manager_chat_id\": \"__CHAT_ID__\"\n}",
+        "options": {},
+        "includeOtherFields": true,
+        "include": "all"
+      }
+    },
+    {
+      "id": "eaea0802-3c67-45b4-82ab-0e1b60ef27a3",
+      "name": "Фильтр 1: ключевые слова",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Фильтр 1 (бесплатный). Словарь — файл filters/keywords.json (его же использует скаут чатов).\n// Проходит: STRONG, или TRAVEL, или (ASK и ABOUT); и меньше 2 признаков рекламы (ADS).\nconst K = {\"STRONG\": [\"передать\\\\s+(?:с\\\\s|через|кому|кем|маме|мамы|папе|родител|бабушк|дедушк|сестр|брат|подруг|друг|мужу|жене|сыну|дочер|ребенк|детям|в\\\\s|из\\\\s|до\\\\s|на\\\\s|посылк|пакет|конверт|документ|ключ|лекарств|доверенност|паспорт|карт|подар|вещи|коробк)\", \"(?:надо|нужно|хочу|хотел[аи]?|можно|получится|могу\\\\s+ли|как|где|через\\\\s+кого|с\\\\s+кем)\\\\s+(?:бы\\\\s+)?(?:передать|переслать|отправить|привезти|перевезти|доставить)\", \"с\\\\s+оказией\", \"окази[яюией](?![а-яa-z0-9])\", \"передачк\", \"передайте\", \"передаст\\\\s+ли\", \"пересылк\", \"кто[-\\\\s]*(?:нибудь|то)?\\\\s*(?:может\\\\s+|сможет\\\\s+|мог\\\\s+бы\\\\s+|согласится\\\\s+)?(?:передать|привезти|привез[её]т|довезти|довез[её]т|захватит|захватить|прихватит|прихватить|возьмет|взять|забрать|переслать|отвезти|отвез[её]т)\", \"привез(?:ти|ите|ет|ут|ла|ли)\\\\s+(?:из|с|в|до|мне|нам|пожалуйста)\", \"(?:отправить|переслать|передать|перевезти|доставить|отвезти|довезти|привезти)\\\\s+(?:что[-\\\\s]?то\\\\s+|кое[-\\\\s]?что\\\\s+|посылку\\\\s+|вещи\\\\s+|документы\\\\s+|коробк[а-яa-z0-9_]*\\\\s+)?(?:в|из|до|на|во)\\\\s+(?:росси|рф|москв|мск|подмосков|питер|спб|санкт|петербург|грузи|тбилис|батум|кутаис|минск|беларус|белорус|казахст|алмат|астан|екатеринбург|екб|новосиб|казан|краснодар|сочи|ростов|владикавказ|самар|нижн|уф|перм|воронеж|волгоград|челябинск|омск|красноярск|тюмен|калининград|иркутск|владивосток|ставропол|махачкал|грозн|нальчик|минвод|пятигорск|тольятти|ярославл|туле|тулу|рязан|саратов|ижевск|барнаул|хабаровск|сибир|урал|регион|родин|дом)\", \"посыл(?:к|оч)[а-яa-z0-9_]*\\\\s+(?:в|из|до|на|для)\\\\s\", \"кто\\\\s+(?:как|чем|через\\\\s+что|каким\\\\s+образом|какой\\\\s+службой|какой\\\\s+компанией)\\\\s+(?:отправля|отправил|передава|передал|перевоз|перевез|пересыла|переслал|доставля|получал|заказыва)\", \"кто\\\\s+(?:отправлял|отправляла|отправлял[и]?|передавал|передавала|пересылал|пересылала|перевозил|перевозила|заказывал|заказывала|получал|получала)\\\\s+(?:посыл|вещ|документ|груз|коробк|что[-\\\\s]?то|с\\\\s|из|в\\\\s|через|сюда|туда|недавно)\", \"(?:нужен|нужна|ищу|ищем|посоветуйте|подскажите|дайте|скиньте|порекомендуйте)\\\\s+(?:\\\\S+\\\\s+){0,2}(?:курьер|перевозчик|водител|карго|доставк|службу\\\\s+доставки|контакт[а-яa-z0-9_]*\\\\s+(?:перевоз|курьер|водител|доставк))\", \"(?:озон|ozon|вайлдберр|wildberr|вб|wb|яндекс\\\\s*маркет|маркетплейс)[а-яa-z0-9_]*\\\\s+(?:в|до|из)\\\\s+(?:грузи|тбилис|батум|кутаис)\", \"(?:доставк|отправк|пересылк)[а-яa-z0-9_]*\\\\s+(?:в|из|до)\\\\s+(?:росси|рф|грузи|тбилис|батум|москв|мск)[а-яa-z0-9_]*\\\\s*\\\\?\", \"попутн[а-яa-z0-9_]*\\\\s+(?:посыл|передач|груз|машин)\", \"(?:кто|может\\\\s+кто)\\\\s+(?:сейчас\\\\s+)?(?:в\\\\s+)?(?:москв|мск|питер|спб|россии|рф)[а-яa-z0-9_]*\\\\s+(?:и\\\\s+)?(?:скоро|летит|едет|будет)\"], \"TRAVEL\": [\"кто[-\\\\s]*(?:нибудь|то|из\\\\s+вас)?\\\\s*(?:сегодня\\\\s+|завтра\\\\s+|послезавтра\\\\s+|скоро\\\\s+|сейчас\\\\s+|еще\\\\s+)?(?:летит|полетит|лет[ие]т|едет|поедет|вылетает|выезжает|возвращается|прилетает|приезжает|будет\\\\s+(?:лететь|ехать|в|во)|собирается\\\\s+(?:в|до|из|лететь|ехать|домой)|направляется|планирует\\\\s+(?:в|лететь|ехать|поездку))\", \"кто\\\\s+(?:в\\\\s+ближайшее\\\\s+время|в\\\\s+ближайшие\\\\s+дни|на\\\\s+(?:днях|этой\\\\s+неделе|выходных|следующей\\\\s+неделе|праздниках|новый\\\\s+год)|в\\\\s+(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье|декабре|январе|ноябре)|до\\\\s+(?:конца|нового))\\\\s+(?:летит|едет|будет|полетит|поедет|собирается)\", \"есть\\\\s+(?:ли\\\\s+)?(?:кто|те\\\\s*,?\\\\s*кто|люди\\\\s*,?\\\\s*кто|такие\\\\s*,?\\\\s*кто)\\\\s+(?:сейчас\\\\s+|скоро\\\\s+|завтра\\\\s+)?(?:летит|едет|будет|летят|едут|полетит|поедет|собирается|возвращается)\", \"(?:ищу|нужен|нужна|нужны|ищем)\\\\s+(?:\\\\S+\\\\s+)?попутчик\", \"попутчик[а-яa-z0-9_]*\\\\s+(?:для|чтобы|с\\\\s+посыл|передать)\", \"кто\\\\s+(?:сможет|может|мог\\\\s+бы)\\\\s+(?:взять|захватить|прихватить|положить\\\\s+в\\\\s+багаж)\", \"(?:взять|захватить|прихватить)\\\\s+(?:с\\\\s+собой|небольш|маленьк|пакет|конверт|коробк|посылк|документ|в\\\\s+багаж|в\\\\s+ручн)\", \"лет(?:ит|ят)\\\\s+(?:кто|ли\\\\s+кто)\", \"ед(?:ет|ут)\\\\s+(?:кто|ли\\\\s+кто)\", \"(?:лечу|летим|еду|едем)\\\\s+(?:\\\\S+\\\\s+){0,3}(?:кто|можно)\\\\s+(?:передать|с\\\\s+собой)\"], \"ASK\": [\"ищу\", \"ищем\", \"нужн[аоы]?(?![а-яa-z0-9])\", \"надо(?![а-яa-z0-9])\", \"требуется\", \"подскаж\", \"посоветуй\", \"порекоменд\", \"помогите\", \"помочь\", \"кто\\\\s+(?:может|сможет|отправлял|отправляла|отправит|передаст|передавал|везет|повезет|летит|едет|возит|перевез|доставит|занимается|знает|пользовался|пользовалась|сталкивался|сталкивалась|в\\\\s+курсе)\", \"как\\\\s+(?:отправить|передать|переслать|доставить|перевезти|лучше|быть|можно|быстрее|дешевле)\", \"где\\\\s+(?:отправить|заказать|можно|найти|лучше)\", \"можно\\\\s+ли\", \"есть\\\\s+ли\", \"у\\\\s+кого\\\\s+(?:есть|был)\", \"чем\\\\s+(?:лучше\\\\s+)?отправ\", \"через\\\\s+кого\", \"хочу\\\\s+(?:отправить|передать|заказать)\", \"сколько\\\\s+(?:стоит|будет|идет|едет|по\\\\s+времени|дней|по\\\\s+деньгам)\", \"какой\\\\s+(?:сервис|службой|компанией|перевозчик|самый)\", \"какая\\\\s+(?:служба|компания|доставка)\", \"реально\\\\s+ли\", \"может\\\\s+кто\", \"вдруг\\\\s+кто\", \"буду\\\\s+(?:благодар|признател)\", \"отблагодарю\", \"заплачу\", \"вознагражд\", \"за\\\\s+(?:деньги|оплату|шоколадку)\", \"срочно\", \"очень\\\\s+(?:надо|нужно)\", \"дайте\\\\s+контакт\", \"скиньте\\\\s+контакт\", \"люди\\\\s+добрые\", \"\\\\?\"], \"ABOUT\": [\"посыл\", \"передачк\", \"передат\", \"передам\", \"передаст\", \"достав\", \"отправ\", \"пересл\", \"пересыл\", \"груз(?!ин|и[яиюей])\", \"карго\", \"cargo\", \"коробк\", \"вещи\", \"вещей\", \"чемодан\", \"багаж\", \"документ\", \"справк\", \"апостил\", \"доверенност\", \"лекарств\", \"таблетк\", \"курьер\", \"сдэк\", \"сдек\", \"cdek\", \"почт\", \"ems(?![а-яa-z0-9])\", \"dhl\", \"боксберр\", \"boxberry\", \"dpd\", \"пэк(?![а-яa-z0-9])\", \"деловые\\\\s+линии\", \"транспортн[а-яa-z0-9_]*\\\\s+компан\", \"(?<![а-яa-z0-9])тк(?![а-яa-z0-9])\", \"перевез\", \"перевоз\", \"привез\", \"довез\", \"отвез\", \"бандерол\", \"конверт\", \"машин[уаы]\\\\s+до\", \"газел\", \"контейнер\", \"переезд\", \"озон\", \"ozon\", \"вайлдберр\", \"wildberr\", \"(?<![а-яa-z0-9])вб(?![а-яa-z0-9])\", \"(?<![а-яa-z0-9])wb(?![а-яa-z0-9])\", \"маркетплейс\", \"яндекс\\\\s*маркет\", \"выкуп\", \"велосипед\", \"самокат\", \"шины\"], \"ADS\": [\"принимаем\", \"осуществляем\", \"оказываем\", \"предлагаем\", \"наша\\\\s+компан\", \"наши\\\\s+услуги\", \"услуги\\\\s+(?:доставки|перевоз|курьер)\", \"мы\\\\s+(?:доставим|отправим|перевез|возим|доставляем|привезем|выкупим|работаем)\", \"(?:отправляем|возим|доставляем|выезжаем)\\\\s+(?:ежедневно|каждую|каждый|еженедельно|регулярно|по)\", \"регулярные\\\\s+рейсы\", \"рейсы\\\\s+(?:каждую|ежедневно)\", \"забираем\", \"доставим\", \"отправим\", \"привез[её]м\", \"выкупаем\", \"под\\\\s+ключ\", \"быстро\\\\s+и\\\\s+надежно\", \"надежно\\\\s+и\\\\s+быстро\", \"звоните\", \"пишите\\\\s+в\\\\s+(?:лс|личку|директ|личные|whatsapp|ватсап|вотсап)\", \"wa\\\\.me\", \"whats\\\\s?app\", \"ватсап\", \"вотсап\", \"прайс\", \"тариф\", \"скидк\", \"акци[яи](?![а-яa-z0-9])\", \"выгодн\", \"без\\\\s+предоплат\", \"дверь\\\\s+до\\\\s+двери\", \"от\\\\s+\\\\d+\\\\s*(?:лари|gel|руб|₽|\\\\$|usd|сом)\", \"\\\\d+\\\\s*(?:лари|gel|руб|₽|\\\\$)\\\\s*(?:за|/)\\\\s*кг\", \"\\\\+995\\\\s?\\\\d\", \"\\\\+7\\\\s?\\\\(?\\\\d\", \"8\\\\s?\\\\(?9\\\\d\\\\d\", \"✅.*✅\", \"📦.*📦\", \"🚚\", \"‼️\", \"подписывайтесь\", \"наш\\\\s+(?:канал|сайт|бот)\", \"https?://\", \"www\\\\.\", \"t\\\\.me/\", \"@[а-яa-z0-9_]+bot(?![а-яa-z0-9])\", \"каталог\", \"в\\\\s+наличии\", \"продам\", \"продаю\", \"продает\", \"продается\", \"продажа\", \"куплю\", \"трейд-?ин\", \"trade-?in\", \"отзыв\", \"гарант\", \"предоставляем\", \"трансфер\", \"визаран\", \"экскурси\", \"тур(?:ы|ов)?(?![а-яa-z0-9])\", \"аренд\", \"сдам\", \"сдаю\", \"сниму\", \"квартир\", \"вакцинир\", \"передержк\", \"приучен[аы]?\\\\s+к\\\\s+лотку\", \"обработан[аы]?\\\\s+от\", \"ветеринар\", \"стерилиз\", \"котик\", \"кошечк\", \"щен\", \"iphone\", \"айфон\", \"macbook\", \"airpods\", \"playstation\", \"размер(?![а-яa-z0-9])\", \"мембран\", \"водонепроница\"]};\nconst re = list => new RegExp(list.join('|'), 'i');\nconst [reStrong, reTravel, reAsk, reAbout] = [re(K.STRONG), re(K.TRAVEL), re(K.ASK), re(K.ABOUT)];\nconst ads = K.ADS.map(p => new RegExp(p, 'i'));\n\nreturn $input.all().filter(item => {\n  const t = (item.json.body?.text || '').toLowerCase().replace(/ё/g, 'е');\n  if (t.length > 1200 || ads.filter(r => r.test(t)).length >= 2) return false;\n  const sure = reStrong.test(t) || reTravel.test(t);  // точные фразы: «кто летит», «передать документы в…»\n  const board = /барахолк|объявлен|услуг|bazaar|маркет/i.test(item.json.body?.chat_title || '');\n  item.json.body.sure = sure;  // если Gemini упадёт, без проверки пропустим только такие\n  return sure || (!board && reAsk.test(t) && reAbout.test(t));  // в барахолках «вопрос + тема» — почти всегда объявление\n}).map(item => ({ json: item.json.body }));\n"
+      }
+    },
+    {
+      "id": "8bd81ca5-8f26-4de5-a9c2-38176cf51063",
+      "name": "Фильтр 2: Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Настройки').first().json.gemini_model }}:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [ { text: \"Ты фильтр заявок для логистической компании (доставка посылок, документов и грузов между Россией и Грузией). Тебе дают сообщение из Telegram-чата. Ответь строго JSON по схеме.\\nis_client=true, если автор САМ хочет что-то отправить/передать/перевезти и ищет, кто это сделает (в том числе спрашивает совет, кто как отправлял). is_client=false, если это реклама перевозчика или курьера, предложение «могу взять посылку», вакансия, новость, шутка или вопрос не про отправку вещей.\\nВопрос «кто летит/едет в X (из Y)?» без объяснения — почти всегда человек хочет передать посылку или документы с попутчиком: это is_client=true. Но «ищу попутчика (на машину) X–Y» без слов про посылку или вещи — это водитель или пассажир ищет, с кем ехать и скинуться на бензин: is_client=false.\\nЕсли автор ищет место в машине или попутчика, чтобы ехать САМ (в том числе с животным, детьми или чемоданом), или ищет такси, трансфер, водителя для поездки — это пассажир: is_client=false. Клиент отправляет вещь без себя.\\nТоже is_client=false: ищут грузчиков, разнорабочих, помощь с переездом, курьера по городу («пешего курьера», «перевезти вещи, два пакета»), купить и привезти продукты по списку в пределах одного города, перевезти питомца к ветеринару. Тоже is_client=false: перевозка животных (ищут попутчика щенку, кошке), денежные переводы (Мультитрансфер, Золотая Корона), жалобы на почту или потерянную посылку, вопросы про трек-номер.\\nЕсли перед текстом стоит пометка «(ответ на чужое сообщение)», автор обычно отвечает или советует другому: is_client=true только если он явно сам хочет что-то отправить.\\nrelevant=true только если один конец маршрута в Грузии, а другой в России, Беларуси или Казахстане (КЗ, РК) (в любую сторону), либо одна сторона — Грузия, а вторая не указана. Посылка между городами Грузии (Батуми → Кутаиси, Тбилиси → Батуми) тоже relevant=true. relevant=false для маршрутов внутри России, Беларуси или Казахстана (Минск → Брест, Москва → Питер), а также если второй конец в другой стране (Египет, ОАЭ, Армения, Европа, США, Турция, Бали), кроме случая, когда среди вариантов есть Россия (например, «из Дубая в Красноярск или Тбилиси» — relevant=true). Крым — relevant=false, туда не возим. Маршрут бери из текста. Название чата подсказывает, где автор, только если в тексте назван хоть один город или страна; если в тексте нет ни одного места — relevant=false.\\nfrom/to: только города или страны, прямо названные в тексте или в названии чата. Ничего не додумывай: если место не названо — «не указано». cargo: что отправляют. weight: вес/объём или «не указано». deadline: сроки или «не указано». summary: одна короткая фраза на русском, суть заявки. urgent=true, если нужно срочно, сегодня-завтра, на этой неделе или человек ищет попутчика (значит торопится). big=true, если груз крупный или дорогой: техника (холодильник, телевизор, стиральная машина), мебель, переезд, много коробок, вес от 20 кг, товар для бизнеса или партия. Документы, лекарства, небольшая посылка — big=false. reply: первое сообщение автору в личку от менеджера службы доставки Ocean, 2–3 коротких предложения, на «вы», живым языком, как пишет человек, а не бот. Начни с «Здравствуйте!», затем скажи, что увидел его сообщение в чате (название чата дано в первой строке, напиши его без эмодзи) и перескажи его задачу своими словами. Затем одной фразой: мы возим посылки и документы между Россией и Грузией; если срочно — быстрее и надёжнее попутчика. Без ссылок, без телефонов, без цен, без конкретных дат и сроков доставки (их называет менеджер). Закончи вопросом, например: подсказать по срокам и стоимости?\" + ($('Примеры: собрать').first().json.junk.length ? '\\nСообщения, которые менеджер отметил как НЕ заявки — на похожие отвечай is_client=false:\\n- ' + $('Примеры: собрать').first().json.junk.join('\\n- ') : '') } ] }, generationConfig: {\n \"temperature\": 0,\n \"responseMimeType\": \"application/json\",\n \"responseSchema\": {\n  \"type\": \"OBJECT\",\n  \"properties\": {\n   \"is_client\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"relevant\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"from\": {\n    \"type\": \"STRING\"\n   },\n   \"to\": {\n    \"type\": \"STRING\"\n   },\n   \"cargo\": {\n    \"type\": \"STRING\"\n   },\n   \"weight\": {\n    \"type\": \"STRING\"\n   },\n   \"deadline\": {\n    \"type\": \"STRING\"\n   },\n   \"summary\": {\n    \"type\": \"STRING\"\n   },\n   \"urgent\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"big\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"reply\": {\n    \"type\": \"STRING\"\n   }\n  },\n  \"required\": [\n   \"is_client\",\n   \"relevant\",\n   \"from\",\n   \"to\",\n   \"cargo\",\n   \"weight\",\n   \"deadline\",\n   \"summary\",\n   \"urgent\",\n   \"big\",\n   \"reply\"\n  ]\n }\n}, contents: [ { role: 'user', parts: [ { text: 'Чат: ' + ($('Сообщение из Telegram').first().json.body.chat_title || '') + ($('Сообщение из Telegram').first().json.body.is_reply ? '\\n(ответ на чужое сообщение)' : '') + '\\n\\n' + $('Фильтр 1: ключевые слова').first().json.text } ] } ] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ME",
+          "name": "TG Parser: ключ Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "dfe4517b-af37-4220-90a6-9b8cdad745a0",
+      "name": "ИИ ответил?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        520
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "dbe77c20-1fab-4f52-8c62-0d1070fb84a2",
+              "leftValue": "={{ !!$json.candidates }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "03cc931e-fdf2-4e2c-8398-5733adeb404b",
+      "name": "Подождать минуту",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        520
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 60,
+        "unit": "seconds"
+      },
+      "webhookId": "2576ea74-4d22-4ad3-b3ec-847b801abce9"
+    },
+    {
+      "id": "97c2a41b-4d09-475e-807e-7664624b6279",
+      "name": "Разбор ответа ИИ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Разбираем ответ Gemini и собираем карточку заявки.\n// Если Gemini не ответил (лимит, сбой) — пропускаем только точные фразы фильтра 1 (sure) с Грузией, с пометкой «ИИ не проверил».\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst msg = $('Фильтр 1: ключевые слова').first().json;  // одно сообщение на запуск\nlet ai;\ntry {\n  ai = JSON.parse($json.candidates[0].content.parts[0].text);\n} catch (e) {\n  ai = { is_client: true, relevant: !!msg.sure && /грузи[яюи]|тбилис|батум|кутаис|georgia|tbilisi|batumi/i.test(msg.text), unchecked: true, from: 'не указано', to: 'не указано',\n         cargo: 'не указано', weight: 'не указано', deadline: 'не указано', summary: 'ИИ не проверил, смотри текст' };\n}\n// Ни откуда, ни куда не известно — это не наша заявка (спам «курьер 25$», грузчики), даже если ИИ решил иначе\nconst known = s => s && !/^не указан/i.test(s);\nif (!ai.unchecked && !known(ai.from) && !known(ai.to)) ai.relevant = false;\n// Грузия должна быть названа в тексте или в названии чата — иначе ИИ её выдумал (например, белорусский чат попутчиков)\nconst GE = /грузи[яюи]|тбилис|батум|кутаис|рустав|зугдиди|гори\\b|боржом|кобулет|поти\\b|телав|мцхет|гудаур|казбег|степанцминд|ларс|сарпи|georgia|tbilisi|batumi|kutaisi/i;\nif (!ai.unchecked && !GE.test(msg.text + ' ' + (msg.chat_title || ''))) ai.relevant = false;\nconst v = s => (s && !/^не указан/i.test(s)) ? esc(s) : '—';\nconst r = s => known(s) ? esc(s) : '<i>❓ уточнить</i>';  // маршрут: не выдумываем, просим менеджера спросить\nconst isVk = msg.source === 'vk';\nconst author = isVk\n  ? `<a href=\"https://vk.com/id${msg.sender_id}\">${esc(msg.sender_name || 'автор')}</a> (ВК)`\n  : `<a href=\"tg://user?id=${msg.sender_id}\">${esc(msg.sender_name || 'автор')}</a>` + (msg.sender_username ? ` (@${esc(msg.sender_username)})` : '');\nconst chatUrl = isVk ? `https://vk.com/${msg.chat_username}` : (msg.chat_username ? `https://t.me/${msg.chat_username}` : '');\nconst chat = (chatUrl ? `<a href=\"${chatUrl}\">${esc(msg.chat_title)}</a>` : esc(msg.chat_title)) + (isVk ? ' · ВКонтакте' : '');\nconst when = new Date(msg.date).toLocaleString('ru-RU', { timeZone: 'Asia/Tbilisi', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });\nconst text = msg.text.length > 700 ? msg.text.slice(0, 700) + '…' : msg.text;\nconst card = [\n  `${ai.big ? '💰 <b>КРУПНЫЙ ГРУЗ</b> ' : ''}${ai.urgent ? '🔥 <b>СРОЧНАЯ заявка</b>' : '📦 <b>Новая заявка на доставку</b>'}${ai.unchecked ? '  ⚠️ <i>ИИ не проверил</i>' : ''}`,\n  '',\n  `🛣 <b>Маршрут:</b> ${r(ai.from)} → ${r(ai.to)}`,\n  `📋 <b>Что везти:</b> ${v(ai.cargo)}`,\n  `⚖️ <b>Вес / объём:</b> ${v(ai.weight)}`,\n  `⏰ <b>Сроки:</b> ${v(ai.deadline)}`,\n  `💡 <b>Суть:</b> ${esc(ai.summary)}`,\n  '',\n  `<blockquote>${esc(text)}</blockquote>`,\n  '',\n  `👤 <b>Автор:</b> ${author}`,\n  `💬 <b>${isVk ? 'Группа' : 'Чат'}:</b> ${chat}`,\n  `🕒 ${when} (Тбилиси)`,\n  ...(ai.reply ? ['', '✍️ <b>Ответ автору</b> (нажми, чтобы скопировать):', `<code>${esc(ai.reply)}</code>`] : []),\n].join('\\n');\n// Один человек часто кидает одну заявку в 5 чатов: ключ = автор + начало текста\nconst norm = msg.text.toLowerCase().replace(/[^a-zа-я0-9]/g, '').slice(0, 80);\nreturn [{ json: { ...msg, ...ai, unchecked: !!ai.unchecked, urgent: !!ai.urgent, card,\n  dedup_key: `${isVk ? 'vk' : ''}${msg.sender_id}:${norm}`,\n  author_link: isVk ? `https://vk.com/write${msg.sender_id}` : (msg.sender_username ? `https://t.me/${msg.sender_username}` : msg.msg_link) } }];\n"
+      }
+    },
+    {
+      "id": "a5c456ff-0119-45f5-8438-7f2d935e7c42",
+      "name": "Клиент и наш маршрут?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "0699e07e-8796-452f-a03f-dea86232c817",
+              "leftValue": "={{ $json.is_client }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c3fbce6f-3dcb-41cd-8598-10c0822630e1",
+              "leftValue": "={{ $json.relevant }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "5921c863-4d77-4acf-a133-a4abfda6e031",
+      "name": "Автор уже писал?",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "tg_leads"
+        },
+        "limit": 10,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sender_id",
+              "condition": "eq",
+              "keyValue": "={{ String($json.sender_id) }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "2ffa0726-2841-475f-af4e-ac8388ddd4e9",
+      "name": "Склейка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Тот же текст уже был — молча пропускаем. Карточка этого автора за последние сутки — не шлём новую,\n// а пишем ответом на старую («написал ещё в чат…»). Писал раньше, чем сутки назад — новая карточка с пометкой «повторно».\nconst ai = $('Разбор ответа ИИ').first().json;\nconst prev = $input.all().map(i => i.json).filter(r => r.id);\nif (prev.some(r => r.dedup_key === ai.dedup_key)) return [];\nconst day = Date.now() - 864e5;\nconst recent = prev.find(r => new Date(r.createdAt).getTime() > day && r.card_msg_id);\nconst older = prev.filter(r => new Date(r.createdAt).getTime() <= day);\nreturn [{ json: { dup: !!recent, row: recent || null,\n  repeat_since: !recent && older.length ? older[older.length - 1].createdAt : '' } }];\n"
+      }
+    },
+    {
+      "id": "ccf0224a-20ad-4fc3-b2ef-a628e5b168c8",
+      "name": "Уже есть карточка за сутки?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2400,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "e18a62d2-2c19-4863-861c-22e151a62534",
+              "leftValue": "={{ $json.dup }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "1a4bde64-1c83-46f4-8400-12221d32421e",
+      "name": "Повтор: ответ на карточку",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        520
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Настройки').first().json.manager_chat_id }}",
+        "text": "={{ '🔁 <b>Тот же автор написал ещё в чат</b> «' + $('Разбор ответа ИИ').first().json.chat_title.replace(/[<>&]/g, '') + '»:\\n<blockquote>' + $('Разбор ответа ИИ').first().json.text.slice(0, 500).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</blockquote>' }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true,
+          "reply_to_message_id": "={{ Number($json.row.card_msg_id) }}"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "TG Parser: бот заявок"
+        }
+      }
+    },
+    {
+      "id": "4613aea3-3df8-43fa-894f-637ab7d8448c",
+      "name": "Повтор: записать чат",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2880,
+        520
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "tg_leads"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Склейка').first().json.row.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "also_chats",
+              "displayName": "also_chats",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "value": {
+            "also_chats": "={{ [$('Склейка').first().json.row.also_chats, $('Разбор ответа ИИ').first().json.chat_title].filter(Boolean).join(' | ') }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "42657ba2-7c45-494d-99a1-55c4af8d5565",
+      "name": "Записать в таблицу",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "tg_leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "urgent",
+              "displayName": "urgent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "dedup_key",
+              "displayName": "dedup_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "chat_title",
+              "displayName": "chat_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "msg_link",
+              "displayName": "msg_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sender_id",
+              "displayName": "sender_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sender_username",
+              "displayName": "sender_username",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "sender_name",
+              "displayName": "sender_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "text",
+              "displayName": "text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "route_from",
+              "displayName": "route_from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "route_to",
+              "displayName": "route_to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "cargo",
+              "displayName": "cargo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "weight",
+              "displayName": "weight",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "deadline",
+              "displayName": "deadline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "unchecked",
+              "displayName": "unchecked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "value": {
+            "urgent": "={{ $('Разбор ответа ИИ').first().json.urgent }}",
+            "dedup_key": "={{ $('Разбор ответа ИИ').first().json.dedup_key }}",
+            "chat_title": "={{ $('Разбор ответа ИИ').first().json.chat_title }}",
+            "msg_link": "={{ $('Разбор ответа ИИ').first().json.msg_link }}",
+            "sender_id": "={{ $('Разбор ответа ИИ').first().json.sender_id }}",
+            "sender_username": "={{ $('Разбор ответа ИИ').first().json.sender_username }}",
+            "sender_name": "={{ $('Разбор ответа ИИ').first().json.sender_name }}",
+            "text": "={{ $('Разбор ответа ИИ').first().json.text }}",
+            "route_from": "={{ $('Разбор ответа ИИ').first().json.from }}",
+            "route_to": "={{ $('Разбор ответа ИИ').first().json.to }}",
+            "cargo": "={{ $('Разбор ответа ИИ').first().json.cargo }}",
+            "weight": "={{ $('Разбор ответа ИИ').first().json.weight }}",
+            "deadline": "={{ $('Разбор ответа ИИ').first().json.deadline }}",
+            "summary": "={{ $('Разбор ответа ИИ').first().json.summary }}",
+            "unchecked": "={{ $('Разбор ответа ИИ').first().json.unchecked }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1a4105e9-4574-48bf-9b5b-a4d15caf60fb",
+      "name": "Карточка в Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2880,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Настройки').first().json.manager_chat_id }}",
+        "text": "={{ ($('Склейка').first().json.repeat_since ? '🔁 <b>Пишет повторно</b> (первый раз ' + new Date($('Склейка').first().json.repeat_since).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tbilisi', day: '2-digit', month: '2-digit' }) + ') — горячий клиент\\n' : '') + $('Разбор ответа ИИ').first().json.card }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "📩 Открыть сообщение",
+                    "additionalFields": {
+                      "url": "={{ $('Разбор ответа ИИ').first().json.msg_link }}"
+                    }
+                  },
+                  {
+                    "text": "✍️ Написать автору",
+                    "additionalFields": {
+                      "url": "={{ $('Разбор ответа ИИ').first().json.author_link }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✋ Взял",
+                    "additionalFields": {
+                      "callback_data": "={{ 'st:taken:' + $json.id }}"
+                    }
+                  },
+                  {
+                    "text": "🚫 Не заявка",
+                    "additionalFields": {
+                      "callback_data": "={{ 'st:junk:' + $json.id }}"
+                    }
+                  },
+                  {
+                    "text": "👤 Клиент",
+                    "additionalFields": {
+                      "callback_data": "={{ 'st:client:' + $json.id }}"
+                    }
+                  },
+                  {
+                    "text": "💰 Сделка",
+                    "additionalFields": {
+                      "callback_data": "={{ 'st:deal:' + $json.id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "TG Parser: бот заявок"
+        }
+      }
+    },
+    {
+      "id": "8ca50f6f-4ab5-48ed-9b9b-4ca80ad53ade",
+      "name": "Запомнить карточку",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3120,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "tg_leads"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Записать в таблицу').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "card_msg_id",
+              "displayName": "card_msg_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "value": {
+            "card_msg_id": "={{ String($json.result.message_id) }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1e7b1ecb-0173-4aa3-894f-512f18050463",
+      "name": "Примеры: не заявка",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "tg_leads"
+        },
+        "limit": 15,
+        "orderBy": true,
+        "orderByColumn": "updatedAt",
+        "orderByDirection": "DESC",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "junk"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "896a2104-04d4-4db5-af45-7eb620375cb0",
+      "name": "Примеры: собрать",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { junk: $input.all().map(i => (i.json.text || '').slice(0, 300).replace(/\\s+/g, ' ')).filter(Boolean) } }];"
+      }
+    },
+    {
+      "id": "04ae6264-1256-4c35-869d-fd76357e0023",
+      "name": "Заметка: как работает",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ],
+      "parameters": {
+        "content": "## Парсер заявок из Telegram-чатов\n1. **Слушатель** (`listener/tg.py`, второй аккаунт) шлёт сюда каждое новое сообщение из групп.\n2. **Фильтр 1** — бесплатно по словам: «просьба» + «доставка», без рекламы. Проходит ~1–5%.\n3. **Фильтр 2** — Gemini (бесплатно): клиент или перевозчик, маршрут Россия ↔ Грузия, вес, сроки.\n4. **Дедупликация** по таблице `tg_leads` → карточка в бот → запись в таблицу.\n\nWebhook закрыт заголовком `X-Webhook-Secret` (n8n открыт наружу через ngrok).",
+        "width": 1000,
+        "height": 300,
+        "color": 4
+      }
+    },
+    {
+      "id": "2351756e-8c09-42d4-bb33-a6775307e543",
+      "name": "Заметка: настройки",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        480
+      ],
+      "parameters": {
+        "content": "### Что можно менять\n- **Настройки**: модель Gemini и куда слать (chat id лички или группы менеджеров).\n- **Фильтр 1**: списки слов ASK / ABOUT / ADS.\n- **Фильтр 2**: текст промпта в теле запроса.\nЕсли Gemini упал или кончился лимит — карточка всё равно придёт с пометкой ⚠️.",
+        "width": 520,
+        "height": 220,
+        "color": 6
+      }
+    },
+    {
+      "id": "5fba5c70-f062-4a56-aff3-2491b2ead67d",
+      "name": "Заметка: таблица",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        480
+      ],
+      "parameters": {
+        "content": "### Data Table `tg_leads`\nВсе отправленные заявки. Повтор того же текста от того же автора (кинул в 5 чатов) второй раз не придёт.\nКнопка «Написать автору» ведёт на @username, а если его нет — на само сообщение.",
+        "width": 520,
+        "height": 200,
+        "color": 5
+      }
+    },
+    {
+      "id": "1a87680e-33fe-4b90-af7f-c88a582a380a",
+      "name": "Фильтр 2: Gemini (повтор)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        520
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('Настройки').first().json.gemini_model }}:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [ { text: \"Ты фильтр заявок для логистической компании (доставка посылок, документов и грузов между Россией и Грузией). Тебе дают сообщение из Telegram-чата. Ответь строго JSON по схеме.\\nis_client=true, если автор САМ хочет что-то отправить/передать/перевезти и ищет, кто это сделает (в том числе спрашивает совет, кто как отправлял). is_client=false, если это реклама перевозчика или курьера, предложение «могу взять посылку», вакансия, новость, шутка или вопрос не про отправку вещей.\\nВопрос «кто летит/едет в X (из Y)?» без объяснения — почти всегда человек хочет передать посылку или документы с попутчиком: это is_client=true. Но «ищу попутчика (на машину) X–Y» без слов про посылку или вещи — это водитель или пассажир ищет, с кем ехать и скинуться на бензин: is_client=false.\\nЕсли автор ищет место в машине или попутчика, чтобы ехать САМ (в том числе с животным, детьми или чемоданом), или ищет такси, трансфер, водителя для поездки — это пассажир: is_client=false. Клиент отправляет вещь без себя.\\nТоже is_client=false: ищут грузчиков, разнорабочих, помощь с переездом, курьера по городу («пешего курьера», «перевезти вещи, два пакета»), купить и привезти продукты по списку в пределах одного города, перевезти питомца к ветеринару. Тоже is_client=false: перевозка животных (ищут попутчика щенку, кошке), денежные переводы (Мультитрансфер, Золотая Корона), жалобы на почту или потерянную посылку, вопросы про трек-номер.\\nЕсли перед текстом стоит пометка «(ответ на чужое сообщение)», автор обычно отвечает или советует другому: is_client=true только если он явно сам хочет что-то отправить.\\nrelevant=true только если один конец маршрута в Грузии, а другой в России, Беларуси или Казахстане (КЗ, РК) (в любую сторону), либо одна сторона — Грузия, а вторая не указана. Посылка между городами Грузии (Батуми → Кутаиси, Тбилиси → Батуми) тоже relevant=true. relevant=false для маршрутов внутри России, Беларуси или Казахстана (Минск → Брест, Москва → Питер), а также если второй конец в другой стране (Египет, ОАЭ, Армения, Европа, США, Турция, Бали), кроме случая, когда среди вариантов есть Россия (например, «из Дубая в Красноярск или Тбилиси» — relevant=true). Крым — relevant=false, туда не возим. Маршрут бери из текста. Название чата подсказывает, где автор, только если в тексте назван хоть один город или страна; если в тексте нет ни одного места — relevant=false.\\nfrom/to: только города или страны, прямо названные в тексте или в названии чата. Ничего не додумывай: если место не названо — «не указано». cargo: что отправляют. weight: вес/объём или «не указано». deadline: сроки или «не указано». summary: одна короткая фраза на русском, суть заявки. urgent=true, если нужно срочно, сегодня-завтра, на этой неделе или человек ищет попутчика (значит торопится). big=true, если груз крупный или дорогой: техника (холодильник, телевизор, стиральная машина), мебель, переезд, много коробок, вес от 20 кг, товар для бизнеса или партия. Документы, лекарства, небольшая посылка — big=false. reply: первое сообщение автору в личку от менеджера службы доставки Ocean, 2–3 коротких предложения, на «вы», живым языком, как пишет человек, а не бот. Начни с «Здравствуйте!», затем скажи, что увидел его сообщение в чате (название чата дано в первой строке, напиши его без эмодзи) и перескажи его задачу своими словами. Затем одной фразой: мы возим посылки и документы между Россией и Грузией; если срочно — быстрее и надёжнее попутчика. Без ссылок, без телефонов, без цен, без конкретных дат и сроков доставки (их называет менеджер). Закончи вопросом, например: подсказать по срокам и стоимости?\" + ($('Примеры: собрать').first().json.junk.length ? '\\nСообщения, которые менеджер отметил как НЕ заявки — на похожие отвечай is_client=false:\\n- ' + $('Примеры: собрать').first().json.junk.join('\\n- ') : '') } ] }, generationConfig: {\n \"temperature\": 0,\n \"responseMimeType\": \"application/json\",\n \"responseSchema\": {\n  \"type\": \"OBJECT\",\n  \"properties\": {\n   \"is_client\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"relevant\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"from\": {\n    \"type\": \"STRING\"\n   },\n   \"to\": {\n    \"type\": \"STRING\"\n   },\n   \"cargo\": {\n    \"type\": \"STRING\"\n   },\n   \"weight\": {\n    \"type\": \"STRING\"\n   },\n   \"deadline\": {\n    \"type\": \"STRING\"\n   },\n   \"summary\": {\n    \"type\": \"STRING\"\n   },\n   \"urgent\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"big\": {\n    \"type\": \"BOOLEAN\"\n   },\n   \"reply\": {\n    \"type\": \"STRING\"\n   }\n  },\n  \"required\": [\n   \"is_client\",\n   \"relevant\",\n   \"from\",\n   \"to\",\n   \"cargo\",\n   \"weight\",\n   \"deadline\",\n   \"summary\",\n   \"urgent\",\n   \"big\",\n   \"reply\"\n  ]\n }\n}, contents: [ { role: 'user', parts: [ { text: 'Чат: ' + ($('Сообщение из Telegram').first().json.body.chat_title || '') + ($('Сообщение из Telegram').first().json.body.is_reply ? '\\n(ответ на чужое сообщение)' : '') + '\\n\\n' + $('Фильтр 1: ключевые слова').first().json.text } ] } ] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_ME",
+          "name": "TG Parser: ключ Gemini"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Сообщение из Telegram": {
+      "main": [
+        [
+          {
+            "node": "Фильтр 1: ключевые слова",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Фильтр 1: ключевые слова": {
+      "main": [
+        [
+          {
+            "node": "Настройки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Настройки": {
+      "main": [
+        [
+          {
+            "node": "Примеры: не заявка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Примеры: не заявка": {
+      "main": [
+        [
+          {
+            "node": "Примеры: собрать",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Примеры: собрать": {
+      "main": [
+        [
+          {
+            "node": "Фильтр 2: Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Фильтр 2: Gemini": {
+      "main": [
+        [
+          {
+            "node": "ИИ ответил?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Разбор ответа ИИ": {
+      "main": [
+        [
+          {
+            "node": "Клиент и наш маршрут?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Клиент и наш маршрут?": {
+      "main": [
+        [
+          {
+            "node": "Автор уже писал?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Автор уже писал?": {
+      "main": [
+        [
+          {
+            "node": "Склейка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Склейка": {
+      "main": [
+        [
+          {
+            "node": "Уже есть карточка за сутки?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Уже есть карточка за сутки?": {
+      "main": [
+        [
+          {
+            "node": "Повтор: ответ на карточку",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Записать в таблицу",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Записать в таблицу": {
+      "main": [
+        [
+          {
+            "node": "Карточка в Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Карточка в Telegram": {
+      "main": [
+        [
+          {
+            "node": "Запомнить карточку",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ИИ ответил?": {
+      "main": [
+        [
+          {
+            "node": "Разбор ответа ИИ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Подождать минуту",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подождать минуту": {
+      "main": [
+        [
+          {
+            "node": "Фильтр 2: Gemini (повтор)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Фильтр 2: Gemini (повтор)": {
+      "main": [
+        [
+          {
+            "node": "Разбор ответа ИИ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повтор: ответ на карточку": {
+      "main": [
+        [
+          {
+            "node": "Повтор: записать чат",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "timezone": "Asia/Tbilisi"
+  }
+}

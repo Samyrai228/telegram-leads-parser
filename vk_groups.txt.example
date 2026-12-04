@@ -1,0 +1,3 @@
+# Группы ВКонтакте для vk.py. Одна строка = короткое имя или ссылка vk.com/имя. Закрытые группы пропускаются.
+# Проверка: docker compose run --rm vk python vk.py check
+example_group

@@ -1,0 +1,9 @@
+.env
+data/
+__pycache__/
+personal/
+chats.txt
+watch.txt
+vk_groups.txt
+sessions/
+*.session

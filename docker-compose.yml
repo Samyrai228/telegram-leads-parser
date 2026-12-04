@@ -1,0 +1,60 @@
+x-listener: &listener
+  build: ./listener
+  image: tg-parser-listener
+  restart: unless-stopped
+  environment: &env
+    TG_API_ID: ${TG_API_ID}
+    TG_API_HASH: ${TG_API_HASH}
+    WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+    N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL}
+    JOIN_PER_DAY: ${JOIN_PER_DAY:-8}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+    ALERT_CHAT_ID: ${ALERT_CHAT_ID:-}  # куда писать о простоях (ты, не менеджер)
+    ACCOUNTS: ${ACCOUNTS:-1}
+    ACCOUNT: 1
+  volumes:
+    - ./data:/data
+    - ./chats.txt:/app/chats.txt:ro
+    - ./watch.txt:/app/watch.txt:ro
+    - ./filters:/app/filters:ro
+    - ./vk_groups.txt:/app/vk_groups.txt:ro
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  listener:
+    <<: *listener
+    container_name: tg-parser-listener
+
+  # Бот заявок: кнопки статуса на карточке, напоминания через 10 минут, /start даёт chat id
+  bot:
+    <<: *listener
+    container_name: tg-parser-bot
+    command: ["python", "bot.py"]
+    env_file: .env  # GEMINI_API_KEY отсюда: пустая переменная в оболочке не перебьёт ключ
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      MANAGER_CHAT_ID: ${MANAGER_CHAT_ID}
+      N8N_API_KEY: ${N8N_API_KEY}
+      N8N_URL: http://host.docker.internal:5678
+      ALERT_CHAT_ID: ${ALERT_CHAT_ID:-}  # сводки и проверка пропусков
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-lite-latest}
+
+  # Второй читающий аккаунт: docker compose --profile second up -d (после входа, см. README)
+  listener2:
+    <<: *listener
+    container_name: tg-parser-listener2
+    profiles: [second]
+    environment:
+      <<: *env
+      ACCOUNT: 2
+
+  # ВКонтакте: docker compose --profile vk up -d (нужен VK_TOKEN в .env)
+  vk:
+    <<: *listener
+    container_name: tg-parser-vk
+    profiles: [vk]
+    command: ["python", "vk.py"]
+    environment:
+      <<: *env
+      VK_TOKEN: ${VK_TOKEN:-}
